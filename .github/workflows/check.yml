@@ -1,0 +1,17 @@
+name: check
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests
+      - run: |
+          git clone -q --depth 1 --branch market "https://github.com/$GITHUB_REPOSITORY" "$RUNNER_TEMP/old" || mkdir "$RUNNER_TEMP/old"
+          python3 tools/market.py build "$RUNNER_TEMP/old" out

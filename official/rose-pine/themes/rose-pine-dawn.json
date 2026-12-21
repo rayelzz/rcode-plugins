@@ -1,0 +1,69 @@
+{
+  "id": "rose-pine-dawn",
+  "name": "Rosé Pine Dawn",
+  "dark": false,
+  "base": "day",
+  "frame": "#F2E9E1",
+  "card": "#FFFAF3",
+  "popup": "#FFFAF3",
+  "text": "#575279",
+  "text_muted": "#797593",
+  "text_dim": "#9893A5",
+  "accent": "#907AA9",
+  "accent_fill": "#7A6394",
+  "selection": "#DFDAD9",
+  "gutter": [
+    "#9893A5",
+    "#797593"
+  ],
+  "error": "#B4637A",
+  "warning": "#EA9D34",
+  "git": {
+    "modified": "#EA9D34",
+    "added": "#56949F",
+    "deleted": "#B4637A",
+    "conflict": "#907AA9"
+  },
+  "syntax": {
+    "text": "#575279",
+    "keyword": "#286983",
+    "builtin": "#B4637A",
+    "string": "#EA9D34",
+    "number": "#EA9D34",
+    "comment": "#9893A5",
+    "function": "#D7827E",
+    "decorator": "#907AA9",
+    "property": "#56949F"
+  },
+  "tokens": {
+    "type": "#56949F",
+    "escape": "#286983",
+    "variable": "#575279",
+    "tag": "#56949F",
+    "attribute": "#907AA9",
+    "heading": "#907AA9",
+    "emphasis": "#D7827E",
+    "strong": "#EA9D34",
+    "link": "#907AA9",
+    "inserted": "#56949F",
+    "deleted": "#B4637A"
+  },
+  "ansi": [
+    "#F2E9E1",
+    "#B4637A",
+    "#286983",
+    "#EA9D34",
+    "#56949F",
+    "#907AA9",
+    "#D7827E",
+    "#575279",
+    "#9893A5",
+    "#B4637A",
+    "#286983",
+    "#EA9D34",
+    "#56949F",
+    "#907AA9",
+    "#D7827E",
+    "#575279"
+  ]
+}

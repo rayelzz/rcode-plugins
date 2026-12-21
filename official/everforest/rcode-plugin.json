@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "rcode/everforest",
+  "version": "1.0.0",
+  "name": "Everforest",
+  "description": {
+    "en-US": "A warm, green pair of themes that is easy on the eyes.",
+    "zh-CN": "偏绿的暖色主题，深浅各一款，久看不累。"
+  },
+  "author": "RCode",
+  "license": "MIT",
+  "homepage": "https://github.com/sainnhe/everforest",
+  "contributes": {
+    "themes": [
+      "themes/everforest-dark.json",
+      "themes/everforest-light.json"
+    ]
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "id": "everforest-light",
+  "name": "Everforest Light",
+  "dark": false,
+  "base": "day",
+  "frame": "#EFEBD4",
+  "card": "#FDF6E3",
+  "popup": "#FDF6E3",
+  "text": "#5C6A72",
+  "text_muted": "#829181",
+  "text_dim": "#939F91",
+  "accent": "#8DA101",
+  "accent_fill": "#6B7B01",
+  "selection": "#E0DCC7",
+  "gutter": [
+    "#A6B0A0",
+    "#829181"
+  ],
+  "error": "#F85552",
+  "warning": "#DFA000",
+  "git": {
+    "modified": "#3A94C5",
+    "added": "#8DA101",
+    "deleted": "#F85552",
+    "conflict": "#DF69BA"
+  },
+  "syntax": {
+    "text": "#5C6A72",
+    "keyword": "#F85552",
+    "builtin": "#DF69BA",
+    "string": "#8DA101",
+    "number": "#DF69BA",
+    "comment": "#939F91",
+    "function": "#8DA101",
+    "decorator": "#DF69BA",
+    "property": "#3A94C5"
+  },
+  "tokens": {
+    "type": "#DFA000",
+    "string": "#35A77C",
+    "escape": "#DFA000",
+    "variable": "#5C6A72",
+    "tag": "#F57D26",
+    "attribute": "#DFA000",
+    "heading": "#F85552",
+    "emphasis": "#DFA000",
+    "strong": "#F57D26",
+    "link": "#3A94C5",
+    "inserted": "#8DA101",
+    "deleted": "#F85552"
+  },
+  "ansi": [
+    "#5C6A72",
+    "#F85552",
+    "#8DA101",
+    "#DFA000",
+    "#3A94C5",
+    "#DF69BA",
+    "#35A77C",
+    "#E6E2CC",
+    "#A6B0A0",
+    "#F85552",
+    "#8DA101",
+    "#DFA000",
+    "#3A94C5",
+    "#DF69BA",
+    "#35A77C",
+    "#EFEBD4"
+  ]
+}

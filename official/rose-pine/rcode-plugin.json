@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "id": "rcode/rose-pine",
+  "version": "1.0.0",
+  "name": "Rosé Pine",
+  "description": {
+    "en-US": "All natural pine, faux fur and a bit of soho vibes: three themes, two dark and one light.",
+    "zh-CN": "柔和的松木与玫瑰配色，两款深色和一款浅色。"
+  },
+  "author": "RCode",
+  "license": "MIT",
+  "homepage": "https://rosepinetheme.com",
+  "contributes": {
+    "themes": [
+      "themes/rose-pine.json",
+      "themes/rose-pine-moon.json",
+      "themes/rose-pine-dawn.json"
+    ]
+  }
+}

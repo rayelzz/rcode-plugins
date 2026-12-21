@@ -1,0 +1,69 @@
+{
+  "id": "rose-pine-moon",
+  "name": "Rosé Pine Moon",
+  "dark": true,
+  "base": "night",
+  "frame": "#232136",
+  "card": "#2A273F",
+  "popup": "#393552",
+  "text": "#E0DEF4",
+  "text_muted": "#908CAA",
+  "text_dim": "#6E6A86",
+  "accent": "#C4A7E7",
+  "accent_fill": "#7D5BA6",
+  "selection": "#44415A",
+  "gutter": [
+    "#6E6A86",
+    "#908CAA"
+  ],
+  "error": "#EB6F92",
+  "warning": "#F6C177",
+  "git": {
+    "modified": "#F6C177",
+    "added": "#9CCFD8",
+    "deleted": "#EB6F92",
+    "conflict": "#C4A7E7"
+  },
+  "syntax": {
+    "text": "#E0DEF4",
+    "keyword": "#3E8FB0",
+    "builtin": "#EB6F92",
+    "string": "#F6C177",
+    "number": "#F6C177",
+    "comment": "#6E6A86",
+    "function": "#EA9A97",
+    "decorator": "#C4A7E7",
+    "property": "#9CCFD8"
+  },
+  "tokens": {
+    "type": "#9CCFD8",
+    "escape": "#3E8FB0",
+    "variable": "#E0DEF4",
+    "tag": "#9CCFD8",
+    "attribute": "#C4A7E7",
+    "heading": "#C4A7E7",
+    "emphasis": "#EA9A97",
+    "strong": "#F6C177",
+    "link": "#C4A7E7",
+    "inserted": "#9CCFD8",
+    "deleted": "#EB6F92"
+  },
+  "ansi": [
+    "#393552",
+    "#EB6F92",
+    "#3E8FB0",
+    "#F6C177",
+    "#9CCFD8",
+    "#C4A7E7",
+    "#EA9A97",
+    "#E0DEF4",
+    "#6E6A86",
+    "#EB6F92",
+    "#3E8FB0",
+    "#F6C177",
+    "#9CCFD8",
+    "#C4A7E7",
+    "#EA9A97",
+    "#E0DEF4"
+  ]
+}

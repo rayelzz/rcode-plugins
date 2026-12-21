@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "id": "rcode/traditional-chinese",
+  "version": "1.0.0",
+  "name": {
+    "en-US": "Traditional Chinese",
+    "zh-CN": "繁体中文",
+    "zh-TW": "繁體中文"
+  },
+  "description": {
+    "en-US": "The interface in Traditional Chinese, in the words used in Taiwan.",
+    "zh-CN": "繁体中文界面，采用台湾用词。",
+    "zh-TW": "繁體中文介面，採用臺灣用詞。"
+  },
+  "author": "RCode",
+  "license": "Apache-2.0",
+  "contributes": {
+    "languages": [
+      "zh-TW.json"
+    ]
+  }
+}

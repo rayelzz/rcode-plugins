@@ -1,0 +1,43 @@
+# A plugin's address in an issue: fetched and checked (its files are read, never run). One that only changes looks is
+# listed at once; the others wait for a maintainer's "/approve <commit>". What people wrote reaches the script only through
+# the event's file, never through a command line.
+name: submit
+on:
+  issues:
+    types: [opened, edited]
+  issue_comment:
+    types: [created]
+permissions: {}
+concurrency:
+  group: submit-${{ github.event.issue.number }}
+jobs:
+  check:
+    if: >-
+      github.event.issue.state == 'open' && !github.event.issue.pull_request && contains(github.event.issue.labels.*.name, 'submission') &&
+      (github.event_name == 'issues' || startsWith(github.event.comment.body, '/approve '))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      issues: write
+    outputs:
+      listed: ${{ steps.submit.outputs.listed }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: main
+      - name: The marketplace as it is now
+        run: git clone -q --depth 1 --branch market "https://github.com/$GITHUB_REPOSITORY" "$RUNNER_TEMP/old" || mkdir "$RUNNER_TEMP/old"
+      - id: submit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MARKET_OLD: ${{ runner.temp }}/old
+        run: python3 tools/market.py submit
+  publish:
+    needs: check
+    if: needs.check.outputs.listed == 'true'
+    permissions:
+      contents: write
+      actions: read
+    uses: ./.github/workflows/publish.yml
+    secrets: inherit

@@ -1,0 +1,20 @@
+name: List a plugin / 上架插件
+description: Give the address of a plugin, new or with a new version. / 填插件地址，新插件和新版本都在这里提交。
+title: "Plugin: "
+labels: [submission]
+body:
+  - type: input
+    id: address
+    attributes:
+      label: Plugin address / 插件地址
+      description: >-
+        The folder with rcode-plugin.json, at a branch or tag. The branch's latest commit is what gets listed.
+        / rcode-plugin.json 所在的文件夹，可以带分支或标签；上架的是提交时那个分支的最新提交。
+      placeholder: https://github.com/you/your-plugin/tree/v1.0.0
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything a reviewer should know / 给审核的说明
+      description: What its programs do and what they connect to, for a plugin that has any. / 带程序的插件，请说明程序做什么、连接哪里。

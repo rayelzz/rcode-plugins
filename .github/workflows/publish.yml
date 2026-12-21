@@ -1,0 +1,64 @@
+# The marketplace made again from plugins/ and official/: packed by a job that has no secret, then the index signed by one
+# that reads nothing but that job's result, and put on the "market" branch the app reads.
+name: publish
+on:
+  push:
+    branches: [main]
+    paths: [plugins/**, official/**, tools/**, .github/workflows/publish.yml]
+  workflow_dispatch:
+  workflow_call:
+    secrets:
+      MARKET_MINISIGN_KEY:
+        required: false
+permissions: {}
+concurrency:   # one at a time; of those waiting the newest is enough, each makes the whole of it
+  group: market
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.build.outputs.changed }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: main
+          persist-credentials: false
+      - name: The marketplace as it is now
+        run: git clone -q --depth 1 --branch market "https://github.com/$GITHUB_REPOSITORY" "$RUNNER_TEMP/old" || mkdir "$RUNNER_TEMP/old"
+      - run: python3 -m unittest discover -s tests
+      - id: build
+        run: python3 tools/market.py build "$RUNNER_TEMP/old" out
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: market
+          path: out
+          retention-days: 3
+  sign:
+    needs: build
+    if: needs.build.outputs.changed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: market
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: main
+          persist-credentials: false
+      - name: What was built
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" -n market -D out
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y minisign
+      - name: Sign and put in place
+        env:
+          MARKET_MINISIGN_KEY: ${{ secrets.MARKET_MINISIGN_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/publish.sh out

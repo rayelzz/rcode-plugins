@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "id": "rcode/plugin-maker",
+  "version": "1.0.0",
+  "name": {
+    "en-US": "Plugin Maker",
+    "zh-CN": "插件制作"
+  },
+  "description": {
+    "en-US": "Teaches your agent to write RCode plugins: themes, languages, syntaxes, skills and MCP servers. Then just ask for one.",
+    "zh-CN": "让 Agent 学会写 RCode 插件，包括主题、语言、语法、技能和 MCP 服务。装好后直接说你想要什么。"
+  },
+  "author": "RCode",
+  "license": "Apache-2.0",
+  "contributes": {
+    "skills": [
+      "skills/rcode-plugin"
+    ]
+  }
+}
