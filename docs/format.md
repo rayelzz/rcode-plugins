@@ -125,6 +125,85 @@ Every agent RCode starts can use it. Files next to it (scripts, references) come
 - An address is `https`, or this computer (`http://127.0.0.1`, `http://localhost`).
 - RCode does not install Node, Python or anything else a program needs. Say in the description what it takes.
 
+## Commands, panels and the program behind them
+
+A plugin can run a program of its own, and with it add commands and panels to RCode. [official/todo](../official/todo) is a small complete one.
+
+```json
+"contributes": {
+  "commands": [{ "id": "add", "title": { "en-US": "Add to to-do" }, "icon": "list-checks", "selection": true }],
+  "panels": [{ "id": "list", "title": { "en-US": "To-do" }, "icon": "list-checks" }]
+},
+"program": { "command": "node", "args": ["${pluginDir}/main.js"] }
+```
+
+| Field | |
+|---|---|
+| `commands` | Up to 32: `id` (letters, digits, `-`, `_`), `title`, `icon`. It is in the command list (`"palette": false`: not), and also where one of these is `true`: `menu` (the tools menu, the menu bar icon), `composer` (a button beside the message), `selection` (what can be done with a selected text). |
+| `panels` | Up to 8: `id`, `title`, `icon`, `place`: `tab` (beside the conversation; the default) or `settings` (a page of the settings). |
+| `program` | `command`, `args` and `env` as an MCP server has them. `background`: `true` runs it as long as the plugin is on; otherwise it starts when it is first used and ends five minutes after the last use. `uses`: below. |
+
+The icons' names: [icons.md](icons.md).
+
+### Speaking to RCode
+
+The program is an [MCP](https://modelcontextprotocol.io) server over its input and output: one JSON-RPC message a line. What it writes to its error output is its log, shown on the plugin's page. In its environment, `RCODE_PLUGIN_DATA` is a folder to keep things in, there over updates; it starts in it. `RCODE_PLUGIN_DIR` is the plugin's own folder and is replaced by an update.
+
+- `initialize`: `capabilities.experimental.rcode` has the interface's `language` (`zh-CN`) and `theme` (`light`, `dark`, `system`). They change with `notifications/rcode/settings`.
+- `tools/call`: a command was picked, or a panel's control used; `name` is its id. A text in the answer is shown as a notice, with `isError` as a warning. `_meta` has `rcode/target`: where it was asked from (`window`, `project`, `thread`, `folder`), and `rcode/panel`. A command on a selected text has it in `arguments.text`.
+- `resources/read` with `panel://<id>`: what a panel shows, as JSON, below. Say that it changed with `notifications/resources/updated`; after a control of it was used it is read again anyway.
+- `tools/list` may give a command `"_meta": {"rcode/shortcut": "⌥⌘T"}`, shown beside it.
+
+What it may ask RCode, as requests with an `id`:
+
+| Method | |
+|---|---|
+| `rcode/draft` | `text` and `files` (whole paths) put in the message being written, never sent. With the `target` it was given: there; without: the person says where. |
+| `rcode/open` | `panel`: opened. |
+| `rcode/toast` | `text`, `tone` (`info`, `success`, `danger`): a notice. |
+| `sampling/createMessage` | A model asked once, as MCP has it. Needs `"uses": ["ai"]`. `_meta: {"rcode/model": {"provider", "model"}}` is one the person chose with a `model` control; else the one their translations use. |
+| `rcode/providers` | The providers set up in RCode with their addresses and keys. Needs `"uses": ["providers"]`. |
+
+`"uses": ["selection"]`: `notifications/rcode/selection` brings the text whenever some is selected in RCode. Without it only the commands on a selection get a text, when they are clicked.
+
+### A panel
+
+```json
+{
+  "title": "To-do (2)",
+  "children": [
+    { "type": "input", "id": "text", "placeholder": "What is to be done?", "do": "add", "clear": true },
+    { "type": "list", "children": [
+      { "type": "item", "title": "Write the docs", "checked": false, "do": "check", "with": { "id": 7 },
+        "children": [{ "type": "button", "icon": "trash-2", "title": "Delete", "do": "delete", "with": { "id": 7 } }] }
+    ] }
+  ]
+}
+```
+
+RCode draws it with its own controls. `do` is the tool that is called when the control is used, `with` its arguments. What was chosen or typed is added as `value`, the texts of all the panel's inputs as `fields`.
+
+| `type` | |
+|---|---|
+| `section` | `title`, `children`: a card, best with `row`s in it |
+| `row` | `title`, `description`, `children`: a line of settings, its controls at the right |
+| `line` | `children`: side by side |
+| `list` | `children`: `item`s. A long one is fine |
+| `item` | `title`, `detail`, `icon`, `checked` (a tick box), `do`, `children`: buttons at its right |
+| `text` | `text`, `tone` (`muted`, `accent`, `success`, `warning`, `danger`), `style` (`title`, `mono`) |
+| `markdown`, `note` | `text` |
+| `empty` | `icon`, `title`, `text`: shown while there is nothing yet |
+| `input` | `id`, `value`, `placeholder`, `lines`, `clear` (emptied once used). Enter or leaving it calls `do` |
+| `select` | `value`, `options`: `{"value", "title", "icon", "disabled"}`, `{"label"}` or `{"divider": true}`. `multiple`: each option has `checked` |
+| `switch` | `value` |
+| `button` | `title`, `icon`, `style` (`primary`, `link`, `danger`), `confirm`: asked first |
+| `model` | `of` (`text`, `speech`, `translation`), `provider`, `model`, `options` before RCode's own: the person's providers and models |
+| `shortcut` | `value`, like `tap:cmd+alt+t`: keys taken down by RCode. The program listens for them itself |
+| `progress` | `value`, 0 to 1 |
+| `divider` | |
+
+Any control can be `disabled`. A panel has at most 512 KB and 5000 parts. A `type` RCode does not know is left out.
+
 ## What a plugin may do
 
 RCode works this out from the files and shows it before installing:
@@ -133,7 +212,11 @@ RCode works this out from the files and shows it before installing:
 |---|---|
 | Gives a skill to every agent | `skills` |
 | Its skills hold files that can be run | Scripts next to a `SKILL.md` |
-| Runs a command on this computer | `mcpServers` with `command`; the whole command line is shown |
+| Runs a command on this computer | `program`, or `mcpServers` with `command`; the whole command line is shown |
+| Keeps running in the background | `program` with `background` |
+| Asks the models set up in RCode | `uses`: `ai` |
+| Reads the providers and their keys | `uses`: `providers` |
+| Is told the text selected in RCode | `uses`: `selection` |
 | Sends agents' requests to a host | `mcpServers` with `url` |
 
 A program runs with the same access as any program the person starts: RCode does not limit what files it reads. An update that wants more than was agreed to is asked about again; other updates go in on their own.

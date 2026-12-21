@@ -4,7 +4,7 @@
 
 The marketplace of [RCode](https://github.com/rayelzz/RCode). Open **Settings > Plugins** in RCode to install, update and remove what is listed here.
 
-A plugin can bring themes, interface languages, syntax highlighting, skills and MCP servers. RCode shows what each one can do before it is installed.
+A plugin can bring themes, interface languages, syntax highlighting, skills and MCP servers, and add commands and panels to RCode with a program of its own. RCode shows what each one can do before it is installed.
 
 ## Make one
 
@@ -39,7 +39,7 @@ To take a plugin down, or to report one, open an [issue](https://github.com/raye
 
 | | |
 |---|---|
-| `plugins/<owner>/<name>.json` | What is listed: a repository and a commit |
+| `plugins/<owner>/<name>.json` | What is listed: a repository and a commit. For RCode's own programs, such as the toolbox: a package on RCode's releases page and its SHA-256 |
 | `official/` | RCode's own plugins |
 | `tools/market.py` | The checks, the packages, the index |
 | `market` branch | What RCode downloads. Made by a workflow |

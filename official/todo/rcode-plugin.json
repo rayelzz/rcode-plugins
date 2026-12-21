@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "rcode/todo",
+  "version": "1.0.0",
+  "name": { "en-US": "To-do", "zh-CN": "待办" },
+  "description": {
+    "en-US": "A list beside the code. Add what you select, tick it off, or put it in the message.",
+    "zh-CN": "在代码旁边记下要做的事。选中文字可以直接加入，做完打勾，也能放进输入框交给 Agent。"
+  },
+  "author": "RCode",
+  "license": "Apache-2.0",
+  "platforms": ["macos"],
+  "contributes": {
+    "panels": [
+      { "id": "list", "title": { "en-US": "To-do", "zh-CN": "待办" }, "icon": "list-checks" }
+    ],
+    "commands": [
+      { "id": "add", "title": { "en-US": "Add to to-do", "zh-CN": "加入待办" }, "icon": "list-checks", "selection": true, "palette": false },
+      { "id": "insert", "title": { "en-US": "Put what is left in the message", "zh-CN": "把没做完的放进输入框" }, "icon": "list-checks", "menu": true }
+    ]
+  },
+  "program": { "command": "/usr/bin/osascript", "args": ["-l", "JavaScript", "${pluginDir}/main.js"] }
+}

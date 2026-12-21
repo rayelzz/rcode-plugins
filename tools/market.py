@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """RCode's plugin marketplace: checks plugins, packs them and makes the index the app reads. Standard library only.
 
-    market.py check <folder>            is this folder a plugin the marketplace would take, and what could it do
+    market.py check <folder or .zip>    is this a plugin the marketplace would take, and what could it do
     market.py build <old> <out>         packages and index.json in <out>; <old> is the marketplace as it is now
     market.py submit                    in a workflow: an issue that gives a plugin's address, or "/approve <commit>"
 
 A plugin's files are only read, never run. What a plugin can do is worked out from its files the way the app does it
 (RCode src/core/plugin/plugdef.c): the app refuses a package that can do more than the index says."""
-import datetime, hashlib, io, json, os, re, subprocess, sys, tempfile, time, zipfile
+import datetime, hashlib, io, json, os, re, stat, subprocess, sys, tempfile, time, urllib.request, zipfile, zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO = "rayelzz/rcode-plugins"
@@ -16,7 +16,10 @@ FILE = "rcode-plugin.json"
 KINDS = ("themes", "syntaxes", "languages", "skills")
 PLATFORMS = ("macos", "windows", "linux")
 FILES_MAX, BYTES_MAX, JSON_MAX, LANGUAGE_MAX, INDEX_MAX, OFFERS_MAX = 500, 8 << 20, 64 << 10, 512 << 10, 1 << 20, 1000
+PACKED_MAX = 32 << 20   # a package made elsewhere (RCode's own programs), and what is in it; the app takes no larger one
 ITEMS_MAX, SERVERS_MAX, PATH_MAX, TEXT_MAX = 16, 8, 200, 600
+COMMANDS_MAX, PANELS_MAX = 32, 8
+USES = ("ai", "providers", "selection")
 ME = "github-actions[bot]"
 
 
@@ -126,25 +129,65 @@ def word(w):
     return f'"{s}"' if quoted else s
 
 
+def text(v):
+    return isinstance(v, str) and "\0" not in v and len(v.encode()) <= 8 << 10
+
+
+def pairs(o, key, who):
+    m = o.get(key, {})
+    if not isinstance(m, dict) or len(m) > 16 or not all(k and len(k) <= 128 and not re.search(r"[=:\x00-\x20\x7f]", k) and text(v) for k, v in m.items()):
+        raise Bad(f'{FILE}: {who}: "{key}" has to be an object of texts, 16 at most')
+    return m
+
+
+def started(o, who):
+    """a command line as it is shown: what it is started with too"""
+    env, args = pairs(o, "env", who), o.get("args", [])
+    if not text(o.get("command")) or not o["command"] or not isinstance(args, list) or len(args) > 16 or not all(text(a) for a in args):
+        raise Bad(f'{FILE}: {who}: "command" is a text, "args" a list of texts, 16 at most')
+    return "run\t" + " ".join(word(w) for w in [f"{k}={v}" for k, v in env.items()] + [o["command"]] + args)
+
+
+def program(o):
+    """the plugin's own program: its lines of what it can do"""
+    if not isinstance(o, dict) or set(o) - {"command", "args", "env", "background", "uses"}:
+        raise Bad(f'{FILE}: "program" holds command, args, env, background, uses')
+    uses = o.get("uses", [])
+    if not isinstance(o.get("background", False), bool) or not isinstance(uses, list) or not all(u in USES for u in uses):
+        raise Bad(f'{FILE}: "program": "background" is true or false, "uses" a list of {", ".join(USES)}')
+    return [started(o, '"program"')] + ["background\t1"] * o.get("background", False) + [f"uses\t{u}" for u in USES if u in uses]
+
+
+def items(list_, key, limit, known):
+    """commands or panels: their names"""
+    if not isinstance(list_, list) or len(list_) > limit:
+        raise Bad(f'{FILE}: "{key}" is a list, {limit} at most')
+    ids, names = set(), []
+    for o in list_:
+        if not isinstance(o, dict) or not full(r"[A-Za-z0-9_-]{1,40}", o.get("id")) or o["id"] in ids:
+            raise Bad(f'{FILE}: each of "{key}" needs an "id" of its own: letters, digits, "-" and "_", 40 at most')
+        if set(o) - {"id", "title", "icon"} - known:
+            raise Bad(f'{FILE}: "{key}", "{o["id"]}": unknown {", ".join(sorted(set(o) - {"id", "title", "icon"} - known))}')
+        if "icon" in o and (not full(WORD, o["icon"]) or len(o["icon"]) > 40):
+            raise Bad(f'{FILE}: "{key}", "{o["id"]}": "icon" is one of the names in docs/icons.md')
+        if any(not isinstance(o[k], bool) for k in known - {"place"} if k in o) or o.get("place", "tab") not in ("tab", "settings"):
+            raise Bad(f'{FILE}: "{key}", "{o["id"]}": where it shows is true or false, "place" is "tab" or "settings"')
+        ids.add(o["id"])
+        names.append(texts(o.get("title"), "title", True))
+    return names
+
+
 def server(o):
-    """an MCP server: (its description with only what is used, its line of what it can do)"""
+    """an MCP server: its line of what it can do"""
     if not isinstance(o, dict) or not full(r"[A-Za-z0-9_-]{1,63}", o.get("name")) or o["name"] in ("rcode", "ycode"):
         raise Bad(f'{FILE}: a server in "mcpServers" needs a "name" of letters, digits, "-" and "_"')
     name = o["name"]
     known = {"name", "command", "args", "env"} if "command" in o else {"name", "url", "headers", "type", "transport"}
     if set(o) - known:
         raise Bad(f'{FILE}: server "{name}": unknown {", ".join(sorted(set(o) - known))}')
-    text = lambda v: isinstance(v, str) and "\0" not in v and len(v.encode()) <= 8 << 10
-    for key in ("env", "headers"):
-        m = o.get(key, {})
-        if not isinstance(m, dict) or len(m) > 16 or not all(k and len(k) <= 128 and not re.search(r"[=:\x00-\x20\x7f]", k) and text(v) for k, v in m.items()):
-            raise Bad(f'{FILE}: server "{name}": "{key}" has to be an object of texts, 16 at most')
     if "command" in o:
-        args = o.get("args", [])
-        if not text(o["command"]) or not o["command"] or not isinstance(args, list) or len(args) > 16 or not all(text(a) for a in args):
-            raise Bad(f'{FILE}: server "{name}": "command" is a text, "args" a list of texts, 16 at most')
-        words = [f"{k}={v}" for k, v in o.get("env", {}).items()] + [o["command"]] + args
-        return "run\t" + " ".join(word(w) for w in words)
+        return started(o, f'server "{name}"')
+    pairs(o, "headers", f'server "{name}"')
     url = o.get("url")
     m = re.fullmatch(r"(https?)://([\x21-\x7e]*?)(?:[/?#].*)?", url) if text(url) else None
     if not m or re.search(r"[\\ \"'<>`]", url) or "@" in m[2] or not re.fullmatch(r"[^:]+(?::\d+)?|\[[0-9a-fA-F:]+\](?::\d+)?", m[2]):
@@ -207,12 +250,12 @@ def language(o, name):
     return line(o["name"])
 
 
-def look(files):
+def look(files, limit=BYTES_MAX):
     """files: {path: (runnable, bytes)}. -> what the index says of it; Bad"""
     if FILE not in files:
         raise Bad(f"there is no {FILE}")
-    if len(files) > FILES_MAX or sum(len(b) for _, b in files.values()) > BYTES_MAX:
-        raise Bad(f"too large: {FILES_MAX} files and {BYTES_MAX >> 20} MB at most")
+    if len(files) > FILES_MAX or sum(len(b) for _, b in files.values()) > limit:
+        raise Bad(f"too large: {FILES_MAX} files and {limit >> 20} MB at most")
     seen = {}
     for p in files:
         if not path_ok(p):
@@ -240,8 +283,11 @@ def look(files):
         raise Bad(f'{FILE}: "license" is needed, like "MIT"')
     entry = {"id": o["id"], "version": o["version"], "name": texts(o.get("name"), "name", True), "description": texts(o.get("description"), "description", True)}
     brings = o.get("contributes")
-    if not isinstance(brings, dict) or set(brings) - {*KINDS, "mcpServers"}:
-        raise Bad(f'{FILE}: "contributes" holds {", ".join((*KINDS, "mcpServers"))}')
+    if brings is None and "program" in o:
+        brings = {}
+    all_kinds = (*KINDS, "mcpServers", "commands", "panels")
+    if not isinstance(brings, dict) or set(brings) - {*all_kinds}:
+        raise Bad(f'{FILE}: "contributes" holds {", ".join(all_kinds)}')
     has, rights, scripts, ids, colors = {}, [], 0, [], None
     for kind, read, limit in (("themes", theme, JSON_MAX), ("syntaxes", syntax, 256 << 10), ("languages", language, LANGUAGE_MAX), ("skills", None, 0)):
         paths = brings.get(kind, [])
@@ -276,7 +322,15 @@ def look(files):
         if s["name"] in has.get("mcpServers", []):
             raise Bad(f'{FILE}: two servers are named "{s["name"]}"')
         has.setdefault("mcpServers", []).append(s["name"])
-    if not has:
+    for key, limit, known in (("commands", COMMANDS_MAX, {"menu", "composer", "selection", "palette"}), ("panels", PANELS_MAX, {"place"})):
+        names = items(brings.get(key, []), key, limit, known)
+        if names:
+            has[key] = names
+    if "program" in o:
+        rights += program(o["program"])
+    elif "commands" in has or "panels" in has:
+        raise Bad(f'{FILE}: commands and panels need a "program" that does what they say')
+    if not has and "program" not in o:
         raise Bad(f'{FILE}: "contributes" has nothing in it')
     entry |= {"author": line(o.get("author") or o["id"].split("/")[0]), "license": line(o["license"]), "has": has, "rights": rights}
     for key in ("rcode", "homepage"):
@@ -398,10 +452,41 @@ def package(files):
     return out.getvalue()
 
 
+def from_zip(data):
+    """the files of a package made elsewhere"""
+    files, total = {}, 0
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            for info in z.infolist():
+                if info.is_dir():
+                    continue
+                mode = info.external_attr >> 16
+                if info.filename in files or info.flag_bits & 1 or (stat.S_IFMT(mode) and not stat.S_ISREG(mode)):
+                    raise Bad(f"{line(info.filename)}: there twice, locked, or not an ordinary file")
+                total += info.file_size
+                if len(files) == FILES_MAX or total > PACKED_MAX:
+                    raise Bad(f"too large: {FILES_MAX} files and {PACKED_MAX >> 20} MB at most")
+                files[info.filename] = (bool(mode & 0o111), z.read(info))
+    except (zipfile.BadZipFile, zipfile.LargeZipFile, NotImplementedError, EOFError, zlib.error) as e:
+        raise Bad(f"not a .zip that can be read: {e}")
+    return files
+
+
+def from_release(url, sha256):
+    """RCode's own programs are built and signed where RCode is: the .zip of one of its releases, those bytes"""
+    if not full(r"https://github\.com/rayelzz/RCode/releases/download/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+\.zip", url) or not full(r"[0-9a-f]{64}", sha256):
+        raise Bad('"package" is a .zip of a release of RCode, with its "sha256"')
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "rcode-plugins"}), timeout=60) as r:
+        data = r.read(PACKED_MAX + 1)
+    if len(data) > PACKED_MAX or hashlib.sha256(data).hexdigest() != sha256:
+        raise Bad(f"{url} is not the file with that sha256")
+    return data
+
+
 # ---- the index ----
 
 def listed():
-    """plugins/<owner>/<name>.json, each: {"repo", "commit", "path"}, or {"folder"} for one kept here"""
+    """plugins/<owner>/<name>.json, each: {"repo", "commit", "path"}; RCode's own also {"folder"}, kept here, or {"package", "sha256"}"""
     out = []
     top = os.path.join(ROOT, "plugins")
     for owner in sorted(os.listdir(top)):
@@ -430,25 +515,31 @@ def build(old, out):
     entries, themes, keep = [], {}, set()
     for id_, at in listed():
         prev = before.get(id_)
-        source = {k: at[k] for k in ("repo", "commit", "path") if at.get(k)}
+        source = {k: at[k] for k in ("repo", "commit", "path", "package", "sha256") if at.get(k)}
         if source and prev and prev.get("source") == source:   # packed before: those bytes, whatever became of its repository
             entry = prev
         else:
-            if "folder" in at:
-                if not full(rf"official/{WORD}", at["folder"]) or not id_.startswith("rcode/"):
-                    raise Bad(f"{id_}: only RCode's own are kept here")
+            data = None
+            if ("folder" in at or "package" in at) and not id_.startswith("rcode/"):
+                raise Bad(f"{id_}: only RCode's own are kept here")
+            if "package" in at:
+                data = from_release(at["package"], at.get("sha256"))
+                files, home = from_zip(data), "https://github.com/rayelzz/RCode"
+            elif "folder" in at:
+                if not full(rf"official/{WORD}", at["folder"]):
+                    raise Bad(f"{id_}: its file does not say where it is")
                 files, home = from_folder(os.path.join(ROOT, at["folder"])), f"https://github.com/{REPO}/tree/main/{at['folder']}"
             else:
                 if not full(r"[A-Za-z0-9-]+/[A-Za-z0-9._-]+", at.get("repo")) or not full(r"[0-9a-f]{40}", at.get("commit")) or (at.get("path") and not path_ok(at["path"])):
                     raise Bad(f"{id_}: its file does not say where it is")
                 files = from_commit(at["repo"], at["commit"], at.get("path", ""))
                 home = f"https://github.com/{at['repo']}/tree/{at['commit']}" + (f"/{at['path']}" if at.get("path") else "")
-            entry = look(files)
+            entry = look(files, PACKED_MAX if data else BYTES_MAX)
             if entry["id"] != id_:
                 raise Bad(f"{id_}: it calls itself {entry['id']}")
             if "repo" in at and looked_at(entry) and at.get("reviewed") != at["commit"]:
                 raise Bad(f"{id_}: nobody has looked at this commit")
-            data = package(files)
+            data = data or package(files)
             sha = hashlib.sha256(data).hexdigest()
             if prev and prev["sha256"] == sha:
                 entry = prev
@@ -603,7 +694,11 @@ def submit():
 def main(a):
     try:
         if a[:1] == ["check"] and len(a) == 2:
-            e = look(from_folder(a[1]))
+            if os.path.isfile(a[1]):
+                with open(a[1], "rb") as f:
+                    e = look(from_zip(f.read(PACKED_MAX + 1)), PACKED_MAX)
+            else:
+                e = look(from_folder(a[1]))
             print(f"{e['id']} {e['version']}: good\n" + json.dumps(e["has"], ensure_ascii=False) + "\n" + ("\n".join(e["rights"]) or "(only looks)"))
         elif a[:1] == ["build"] and len(a) == 3:
             build(a[1], a[2])
