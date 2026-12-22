@@ -179,7 +179,7 @@ def items(list_, key, limit, known):
 
 def server(o):
     """an MCP server: its line of what it can do"""
-    if not isinstance(o, dict) or not full(r"[A-Za-z0-9_-]{1,63}", o.get("name")) or o["name"] in ("rcode", "ycode"):
+    if not isinstance(o, dict) or not full(r"[A-Za-z0-9_-]{1,63}", o.get("name")) or o["name"] in ("rcode", "rcode_threads", "ycode"):
         raise Bad(f'{FILE}: a server in "mcpServers" needs a "name" of letters, digits, "-" and "_"')
     name = o["name"]
     known = {"name", "command", "args", "env"} if "command" in o else {"name", "url", "headers", "type", "transport"}

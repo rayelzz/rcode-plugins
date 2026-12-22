@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "rcode/traditional-chinese",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "name": {
     "en-US": "Traditional Chinese",
     "zh-CN": "繁体中文",
